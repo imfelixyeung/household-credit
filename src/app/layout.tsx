@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { RouterProvider } from "../router";
 import Providers from "./providers";
@@ -28,10 +29,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
         >
             <body className="flex min-h-full flex-col">
-                <Providers>
-                    <RouterProvider />
-                    {children}
-                </Providers>
+                <ClerkProvider>
+                    <Providers>
+                        <RouterProvider />
+                        {children}
+                    </Providers>
+                </ClerkProvider>
             </body>
         </html>
     );

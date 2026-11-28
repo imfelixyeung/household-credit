@@ -1,15 +1,106 @@
+"use client";
+
+import { UserButton } from "@clerk/nextjs";
+import { Button, Drawer, Header, useOverlayState } from "@heroui/react";
+import { linkVariants } from "@heroui/styles";
 import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
+import { House, Menu } from "lucide-react";
+
+const linkStyles = linkVariants();
+
+const navigation = [{ label: "Dashboard", to: "/" }] as const;
+
+function Navigation({ onNavigate }: { onNavigate?: () => void }) {
+    return (
+        <nav aria-label="Main navigation" className="flex flex-col gap-1 p-3">
+            {navigation.map((item) => (
+                <Link
+                    key={item.to}
+                    className={`${linkStyles.base()} hover:bg-default [&.active]:bg-default [&.active]:text-foreground flex items-center rounded-xl px-3 py-2.5 text-sm font-medium no-underline [&.active]:font-semibold`}
+                    onClick={onNavigate}
+                    to={item.to}
+                >
+                    {item.label}
+                </Link>
+            ))}
+        </nav>
+    );
+}
+
+function SidebarAccount() {
+    return (
+        <div className="border-border border-t p-4">
+            <UserButton />
+        </div>
+    );
+}
+
+function AppLayout() {
+    const drawer = useOverlayState();
+
+    return (
+        <div className="bg-background text-foreground flex min-h-screen flex-col">
+            <Header className="border-border bg-surface sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b px-4 md:px-6">
+                <Button
+                    aria-label="Open navigation menu"
+                    className="md:hidden"
+                    isIconOnly
+                    onPress={drawer.open}
+                    variant="ghost"
+                >
+                    <Menu aria-hidden="true" className="size-5" />
+                </Button>
+                <div className="flex min-w-0 items-center gap-2">
+                    <span className="bg-accent text-accent-foreground grid size-9 shrink-0 place-items-center rounded-xl">
+                        <House aria-hidden="true" className="size-5" />
+                    </span>
+                    <span className="text-foreground truncate text-base font-semibold">
+                        Household Credit
+                    </span>
+                </div>
+            </Header>
+
+            <div className="flex min-h-0 flex-1">
+                <aside className="border-border bg-surface sticky top-16 hidden h-[calc(100vh-4rem)] w-64 shrink-0 flex-col border-r md:flex">
+                    <p className="text-muted px-5 pt-5 text-xs font-semibold tracking-wider uppercase">
+                        Navigation
+                    </p>
+                    <Navigation />
+                    <div className="mt-auto">
+                        <SidebarAccount />
+                    </div>
+                </aside>
+
+                <Drawer.Backdrop
+                    isOpen={drawer.isOpen}
+                    onOpenChange={drawer.setOpen}
+                >
+                    <Drawer.Content placement="left">
+                        <Drawer.Dialog className="bg-surface p-0">
+                            <Drawer.CloseTrigger />
+                            <Drawer.Header className="px-5 pt-5">
+                                <Drawer.Heading>
+                                    Household Credit
+                                </Drawer.Heading>
+                            </Drawer.Header>
+                            <Drawer.Body className="py-3">
+                                <Navigation onNavigate={drawer.close} />
+                            </Drawer.Body>
+                            <Drawer.Footer className="border-border justify-start border-t px-5 py-4">
+                                <SidebarAccount />
+                            </Drawer.Footer>
+                        </Drawer.Dialog>
+                    </Drawer.Content>
+                </Drawer.Backdrop>
+
+                <main className="min-w-0 flex-1 p-4 md:p-8">
+                    <Outlet />
+                </main>
+            </div>
+        </div>
+    );
+}
 
 export const rootRoute = createRootRoute({
-    component: () => (
-        <>
-            <div className="flex gap-2 p-2">
-                <Link to="/" className="[&.active]:font-bold">
-                    Home
-                </Link>{" "}
-            </div>
-            <hr />
-            <Outlet />
-        </>
-    ),
+    component: AppLayout,
 });
