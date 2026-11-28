@@ -283,12 +283,16 @@ export const redemptions = sqliteTable(
             .$defaultFn(() => new Date()),
         reviewedBy: text("reviewed_by"),
         reviewedAt: integer("reviewed_at", { mode: "timestamp_ms" }),
+        reviewReason: text("review_reason"),
         fulfilledAt: integer("fulfilled_at", { mode: "timestamp_ms" }),
     },
     (table) => [
         uniqueIndex("redemptions_org_id_id_uq").on(table.orgId, table.id),
         index("redemptions_org_status_idx").on(table.orgId, table.status),
         index("redemptions_org_member_idx").on(table.orgId, table.memberUserId),
+        uniqueIndex("redemptions_pending_request_uq")
+            .on(table.orgId, table.rewardId, table.memberUserId)
+            .where(sql`${table.status} = 'PENDING'`),
         check(
             "redemptions_point_cost_snapshot_positive",
             sql`${table.pointCostSnapshot} > 0`,

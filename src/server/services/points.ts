@@ -200,6 +200,48 @@ export async function awardTaskRewardTx(
     return entry;
 }
 
+/**
+ * Debit points for an approved redemption. The redemption id is the
+ * idempotency key, so the same request can never post two deductions.
+ */
+export async function postRedemptionDebitTx(
+    tx: LedgerTx,
+    ctx: HouseholdContext,
+    input: {
+        redemptionId: string;
+        memberUserId: string;
+        pointCost: number;
+        rewardName: string;
+    },
+): Promise<LedgerEntry> {
+    if (!input.redemptionId) {
+        throw badRequest("A redemption is required for a points deduction.");
+    }
+    if (!Number.isInteger(input.pointCost) || input.pointCost <= 0) {
+        throw badRequest("A redemption must have a positive point cost.");
+    }
+
+    const { entry } = await postLedgerEntryTx(tx, ctx, {
+        memberUserId: input.memberUserId,
+        points: -input.pointCost,
+        type: "REWARD_REDEMPTION",
+        description: `Redeemed: ${input.rewardName.trim() || "reward"}`,
+        referenceType: "REDEMPTION",
+        referenceId: input.redemptionId,
+        idempotencyKey: `redemption-debit:${input.redemptionId}`,
+    });
+    return entry;
+}
+
+/** Balance read for use inside an existing database transaction. */
+export function getBalanceTx(
+    tx: LedgerTx,
+    orgId: string,
+    memberUserId: string,
+): Promise<number> {
+    return readBalance(tx, orgId, memberUserId);
+}
+
 async function assertLedgerTarget(
     ctx: HouseholdContext,
     memberUserId: string,

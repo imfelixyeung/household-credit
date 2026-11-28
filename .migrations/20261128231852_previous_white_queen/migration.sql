@@ -1,0 +1,2 @@
+ALTER TABLE `redemptions` ADD `review_reason` text;--> statement-breakpoint
+CREATE UNIQUE INDEX `redemptions_pending_request_uq` ON `redemptions` (`org_id`,`reward_id`,`member_user_id`) WHERE "redemptions"."status" = 'PENDING';
