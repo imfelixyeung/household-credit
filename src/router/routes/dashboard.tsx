@@ -63,7 +63,7 @@ function OverviewCard({
     title: string;
 }) {
     return (
-        <Card className="h-full min-w-0 p-0">
+        <Card className="h-full min-w-0">
             <Card.Header className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <Card.Title>{title}</Card.Title>
@@ -81,7 +81,7 @@ function OverviewCard({
                     </a>
                 ) : null}
             </Card.Header>
-            <Card.Content className="min-w-0 pt-0">{children}</Card.Content>
+            <Card.Content className="min-w-0">{children}</Card.Content>
         </Card>
     );
 }
