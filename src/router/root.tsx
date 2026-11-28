@@ -4,13 +4,14 @@ import { UserButton } from "@clerk/nextjs";
 import { Button, Drawer, Header, useOverlayState } from "@heroui/react";
 import { cn, linkVariants } from "@heroui/styles";
 import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
-import { House, ListTodo, Menu } from "lucide-react";
+import { History, House, ListTodo, Menu } from "lucide-react";
 
 const linkStyles = linkVariants();
 
 const navigation = [
     { label: "Dashboard", to: "/", icon: House },
     { label: "Tasks", to: "/tasks", icon: ListTodo },
+    { label: "History", to: "/history", icon: History },
 ] as const;
 
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {

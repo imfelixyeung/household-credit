@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { clerkClient } from "@clerk/nextjs/server";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { LibSQLTransaction } from "drizzle-orm/libsql";
@@ -17,7 +16,13 @@ import {
     taskOccurrences,
     tasks,
 } from "../../db/schema";
-import { type AppRole, resolveAppRole } from "./authorisation";
+import type { HouseholdContext } from "./context";
+import {
+    assertChildMembers,
+    listChildMembers,
+    type MemberDto,
+} from "./members";
+import { awardTaskRewardTx } from "./points";
 import {
     advanceDueAt,
     parseRecurrenceConfig,
@@ -25,11 +30,7 @@ import {
     serialiseRecurrenceConfig,
 } from "./recurrence";
 
-export interface HouseholdContext {
-    userId: string;
-    orgId: string;
-    role: AppRole;
-}
+export type { MemberDto } from "./members";
 
 type TaskTx = LibSQLTransaction<typeof relations>;
 type ReadClient = Pick<typeof db, "select">;
@@ -78,12 +79,6 @@ export interface OccurrenceDto {
     createdAt: Date;
     updatedAt: Date;
     completion: CompletionDto | null;
-}
-
-export interface MemberDto {
-    userId: string;
-    name: string;
-    role: AppRole | "unknown";
 }
 
 function badRequest(message: string) {
@@ -213,77 +208,17 @@ async function getHouseholdTimezone(client: ReadClient, orgId: string) {
     return settings?.timezone ?? "UTC";
 }
 
-async function getMemberships(ctx: HouseholdContext, userIds?: string[]) {
-    const client = await clerkClient();
-    try {
-        const response =
-            await client.organizations.getOrganizationMembershipList({
-                organizationId: ctx.orgId,
-                ...(userIds ? { userId: userIds } : {}),
-                limit: 100,
-                offset: 0,
-            });
-        return response.data;
-    } catch (error) {
-        throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Unable to load household members.",
-            cause: error,
-        });
-    }
-}
-
-function membersToDtos(
-    memberships: Awaited<ReturnType<typeof getMemberships>>,
-): MemberDto[] {
-    return memberships
-        .map((membership) => {
-            const user = membership.publicUserData;
-            const name =
-                [user?.firstName, user?.lastName]
-                    .filter(Boolean)
-                    .join(" ")
-                    .trim() ||
-                user?.identifier ||
-                "";
-
-            return {
-                userId: user?.userId ?? "",
-                name,
-                role: resolveAppRole(membership.role) ?? ("unknown" as const),
-            };
-        })
-        .filter((member) => member.userId.length > 0);
-}
-
 async function assertChildrenInHousehold(
     ctx: HouseholdContext,
     memberUserIds: string[],
-) {
-    const uniqueIds = [...new Set(memberUserIds)];
-    if (uniqueIds.length === 0) return;
-
-    const memberships = await getMemberships(ctx, uniqueIds);
-    const byUserId = new Map(
-        membersToDtos(memberships).map((member) => [member.userId, member]),
-    );
-
-    for (const userId of uniqueIds) {
-        const member = byUserId.get(userId);
-        if (member?.role !== "child") {
-            throw badRequest(
-                "All assigned members must be children in this household.",
-            );
-        }
-    }
+): Promise<void> {
+    await assertChildMembers(ctx, memberUserIds);
 }
 
-export async function listAssignableMembers(
+export function listAssignableMembers(
     ctx: HouseholdContext,
 ): Promise<MemberDto[]> {
-    return membersToDtos(await getMemberships(ctx)).filter(
-        (member) => member.role === "child",
-    );
+    return listChildMembers(ctx);
 }
 
 async function readTaskDetail(
@@ -987,10 +922,16 @@ export async function submitCompletion(
 
         if (autoApprove) {
             await createNextOccurrenceTx(tx, ctx, task, updated);
+
+            const pointsTask = await getTaskRow(tx, ctx, task.id);
+            await awardTaskRewardTx(tx, ctx, {
+                occurrenceId,
+                memberUserId: occurrence.assignedMemberUserId,
+                taskName: pointsTask.name,
+                points: pointsTask.points,
+            });
         }
 
-        // Points posting is intentionally deferred to the ledger milestone.
-        // The completion record preserves the value and outcome for that step.
         return { occurrenceId, status: nextStatus };
     });
 }
@@ -1073,9 +1014,16 @@ export async function reviewCompletion(
 
         if (approved) {
             await createNextOccurrenceTx(tx, ctx, task, updatedOccurrence);
+
+            const pointsTask = await getTaskRow(tx, ctx, task.id);
+            await awardTaskRewardTx(tx, ctx, {
+                occurrenceId: input.occurrenceId,
+                memberUserId: occurrence.assignedMemberUserId,
+                taskName: pointsTask.name,
+                points: pointsTask.points,
+            });
         }
 
-        // Points posting is intentionally deferred to the ledger milestone.
         return { occurrenceId: input.occurrenceId, status: nextStatus };
     });
 }

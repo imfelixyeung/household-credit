@@ -1,0 +1,350 @@
+"use client";
+
+import { Button } from "@heroui/react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import type {
+    LedgerHistoryEntry,
+    MemberBalanceDto,
+} from "../../server/services/points";
+import { useTRPC } from "../../trpc/client";
+import { rootRoute } from "../root";
+
+const fieldClass =
+    "border-border bg-surface text-foreground placeholder:text-muted focus:border-accent w-full rounded-xl border px-3 py-2 text-sm outline-none";
+const labelClass = "text-foreground mb-1 block text-sm font-medium";
+
+type AdjustmentType = "BONUS" | "DEDUCTION";
+
+const typeLabels: Record<LedgerHistoryEntry["type"], string> = {
+    TASK_REWARD: "Task reward",
+    MANUAL_BONUS: "Manual bonus",
+    MANUAL_DEDUCTION: "Manual deduction",
+    REWARD_REDEMPTION: "Reward redemption",
+    REVERSAL: "Reversal",
+};
+
+const typeStyles: Record<LedgerHistoryEntry["type"], string> = {
+    TASK_REWARD: "bg-success-100 text-success-700",
+    MANUAL_BONUS: "bg-success-100 text-success-700",
+    MANUAL_DEDUCTION: "bg-danger-100 text-danger-700",
+    REWARD_REDEMPTION: "bg-danger-100 text-danger-700",
+    REVERSAL: "bg-default text-muted",
+};
+
+function errorMessage(error: unknown) {
+    return error instanceof Error ? error.message : "Something went wrong.";
+}
+
+function formatDate(value: Date) {
+    return new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+    }).format(value);
+}
+
+function formatPoints(value: number) {
+    return value > 0 ? `+${value}` : String(value);
+}
+
+function BalanceCard({ balance }: { balance: MemberBalanceDto }) {
+    return (
+        <div className="border-border bg-surface rounded-2xl border p-4">
+            <p className="text-muted text-xs font-semibold tracking-wider uppercase">
+                {balance.name || balance.memberUserId}
+            </p>
+            <p className="text-foreground mt-2 text-2xl font-semibold">
+                {balance.balance}
+            </p>
+            <p className="text-muted mt-1 text-xs">
+                {balance.transactionCount} ledger{" "}
+                {balance.transactionCount === 1 ? "entry" : "entries"}
+            </p>
+        </div>
+    );
+}
+
+function AdjustmentForm({
+    memberUserId,
+    members,
+    onSaved,
+}: {
+    memberUserId: string;
+    members: MemberBalanceDto[];
+    onSaved: () => Promise<unknown>;
+}) {
+    const trpc = useTRPC();
+    const [type, setType] = useState<AdjustmentType>("BONUS");
+    const [points, setPoints] = useState("");
+    const [reason, setReason] = useState("");
+
+    const adjust = useMutation(
+        trpc.ledger.adjust.mutationOptions({
+            onSuccess: async () => {
+                setPoints("");
+                setReason("");
+                await onSaved();
+            },
+        }),
+    );
+
+    const memberName =
+        members.find((member) => member.memberUserId === memberUserId)?.name ||
+        memberUserId;
+
+    return (
+        <form
+            className="border-border bg-surface rounded-2xl border p-5"
+            onSubmit={(event) => {
+                event.preventDefault();
+                const amount = Number(points);
+                adjust.mutate({
+                    memberUserId,
+                    points: type === "BONUS" ? amount : -amount,
+                    reason,
+                });
+            }}
+        >
+            <h2 className="text-foreground mb-1 text-lg font-semibold">
+                Adjust points
+            </h2>
+            <p className="text-muted mb-4 text-sm">For {memberName}</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block">
+                    <span className={labelClass}>Type</span>
+                    <select
+                        className={fieldClass}
+                        onChange={(event) =>
+                            setType(event.target.value as AdjustmentType)
+                        }
+                        value={type}
+                    >
+                        <option value="BONUS">Bonus</option>
+                        <option value="DEDUCTION">Deduction</option>
+                    </select>
+                </label>
+                <label className="block">
+                    <span className={labelClass}>Points</span>
+                    <input
+                        className={fieldClass}
+                        min={1}
+                        onChange={(event) => setPoints(event.target.value)}
+                        required
+                        type="number"
+                        value={points}
+                    />
+                </label>
+                <label className="block sm:col-span-2">
+                    <span className={labelClass}>Reason</span>
+                    <input
+                        className={fieldClass}
+                        maxLength={500}
+                        onChange={(event) => setReason(event.target.value)}
+                        placeholder="Explain this adjustment"
+                        required
+                        value={reason}
+                    />
+                </label>
+            </div>
+            {adjust.error && (
+                <p className="text-danger-700 mt-3 text-sm">
+                    {errorMessage(adjust.error)}
+                </p>
+            )}
+            <div className="mt-5 flex justify-end">
+                <Button
+                    isDisabled={adjust.isPending}
+                    type="submit"
+                    variant="primary"
+                >
+                    {adjust.isPending ? "Saving…" : "Post adjustment"}
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+function HistoryPage() {
+    const trpc = useTRPC();
+    const queryClient = useQueryClient();
+    const [selectedChildId, setSelectedChildId] = useState("");
+
+    const identity = useQuery(
+        trpc.tasks.me.queryOptions(undefined, { trpc: { ssr: false } }),
+    );
+    const balances = useQuery(
+        trpc.ledger.balances.queryOptions(undefined, { trpc: { ssr: false } }),
+    );
+
+    const isParent = identity.data?.role === "parent";
+    const memberUserId =
+        identity.data?.role === "child"
+            ? identity.data.userId
+            : selectedChildId || balances.data?.[0]?.memberUserId;
+
+    const history = useQuery(
+        trpc.ledger.history.queryOptions(
+            { memberUserId, limit: 100 },
+            {
+                enabled: Boolean(identity.data),
+                trpc: { ssr: false },
+            },
+        ),
+    );
+
+    const invalidateLedger = () =>
+        queryClient.invalidateQueries({ queryKey: trpc.ledger.pathKey() });
+
+    const error = history.error || balances.error || identity.error;
+
+    return (
+        <div className="mx-auto w-full max-w-5xl">
+            <header className="mb-6">
+                <h1 className="text-foreground text-2xl font-semibold">
+                    Points history
+                </h1>
+                <p className="text-muted mt-1 text-sm">
+                    Every points movement is recorded here. Balances are
+                    calculated from the ledger.
+                </p>
+            </header>
+
+            {error && (
+                <p className="bg-danger-50 text-danger-700 mb-4 rounded-xl px-4 py-3 text-sm">
+                    {errorMessage(error)}
+                </p>
+            )}
+
+            {isParent && balances.data && balances.data.length > 0 && (
+                <label className="mb-6 block max-w-sm">
+                    <span className={labelClass}>View child</span>
+                    <select
+                        className={fieldClass}
+                        onChange={(event) =>
+                            setSelectedChildId(event.target.value)
+                        }
+                        value={memberUserId ?? ""}
+                    >
+                        {balances.data.map((balance) => (
+                            <option
+                                key={balance.memberUserId}
+                                value={balance.memberUserId}
+                            >
+                                {balance.name || balance.memberUserId}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            )}
+
+            {balances.isPending ? (
+                <p className="text-muted text-sm">Loading balances…</p>
+            ) : balances.data && balances.data.length > 0 ? (
+                <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {balances.data.map((balance) => (
+                        <BalanceCard
+                            key={balance.memberUserId}
+                            balance={balance}
+                        />
+                    ))}
+                </div>
+            ) : (
+                <p className="text-muted bg-surface border-border mb-6 rounded-2xl border px-4 py-5 text-sm">
+                    No household members with ledger balances yet.
+                </p>
+            )}
+
+            {isParent && memberUserId && (
+                <div className="mb-6">
+                    <AdjustmentForm
+                        memberUserId={memberUserId}
+                        members={balances.data ?? []}
+                        onSaved={invalidateLedger}
+                    />
+                </div>
+            )}
+
+            <section className="border-border bg-surface overflow-hidden rounded-2xl border">
+                <div className="border-border border-b px-5 py-4">
+                    <h2 className="text-foreground text-lg font-semibold">
+                        Ledger
+                    </h2>
+                </div>
+                {history.isPending ? (
+                    <p className="text-muted px-5 py-8 text-sm">
+                        Loading ledger…
+                    </p>
+                ) : history.data && history.data.length > 0 ? (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                            <thead className="border-border border-b">
+                                <tr className="text-muted text-xs tracking-wider uppercase">
+                                    <th className="px-5 py-3 font-medium">
+                                        Date
+                                    </th>
+                                    <th className="px-5 py-3 font-medium">
+                                        Description
+                                    </th>
+                                    <th className="px-5 py-3 font-medium">
+                                        Type
+                                    </th>
+                                    <th className="px-5 py-3 text-right font-medium">
+                                        Change
+                                    </th>
+                                    <th className="px-5 py-3 text-right font-medium">
+                                        Balance
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {history.data.map((entry) => (
+                                    <tr
+                                        key={entry.id}
+                                        className="border-border border-b last:border-b-0"
+                                    >
+                                        <td className="text-muted px-5 py-3 whitespace-nowrap">
+                                            {formatDate(entry.createdAt)}
+                                        </td>
+                                        <td className="text-foreground px-5 py-3">
+                                            {entry.description}
+                                        </td>
+                                        <td className="px-5 py-3">
+                                            <span
+                                                className={`${typeStyles[entry.type]} rounded-full px-2.5 py-1 text-xs font-medium`}
+                                            >
+                                                {typeLabels[entry.type]}
+                                            </span>
+                                        </td>
+                                        <td
+                                            className={`px-5 py-3 text-right font-semibold whitespace-nowrap ${
+                                                entry.points > 0
+                                                    ? "text-success-700"
+                                                    : "text-danger-700"
+                                            }`}
+                                        >
+                                            {formatPoints(entry.points)}
+                                        </td>
+                                        <td className="text-foreground px-5 py-3 text-right font-medium">
+                                            {entry.balanceAfter}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <p className="text-muted px-5 py-8 text-sm">
+                        No ledger entries yet.
+                    </p>
+                )}
+            </section>
+        </div>
+    );
+}
+
+export const historyRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/history",
+    component: HistoryPage,
+});

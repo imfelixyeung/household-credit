@@ -265,8 +265,12 @@ function TaskDetailPage() {
         enabled: isParent,
     });
 
-    const invalidate = () =>
-        queryClient.invalidateQueries({ queryKey: trpc.tasks.pathKey() });
+    const invalidate = async () => {
+        await Promise.all([
+            queryClient.invalidateQueries({ queryKey: trpc.tasks.pathKey() }),
+            queryClient.invalidateQueries({ queryKey: trpc.ledger.pathKey() }),
+        ]);
+    };
 
     const submit = useMutation(
         trpc.tasks.submitCompletion.mutationOptions({ onSuccess: invalidate }),
