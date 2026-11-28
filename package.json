@@ -15,14 +15,23 @@
         "db:migrate": "dotenv drizzle-kit migrate"
     },
     "dependencies": {
+        "@clerk/nextjs": "^7.10.10",
         "@libsql/client": "^0.18.0",
         "@t3-oss/env-nextjs": "^0.13.11",
+        "@tanstack/react-query": "^5.108.4",
+        "@tanstack/react-query-devtools": "^5.108.4",
         "@tanstack/react-router": "^1.170.46",
+        "@trpc/client": "^11.32.2",
+        "@trpc/server": "^11.32.2",
+        "@trpc/tanstack-react-query": "^11.32.2",
+        "client-only": "^0.0.1",
         "dotenv-cli": "^11.1.0",
         "drizzle-orm": "^1.0.0-rc.6",
         "next": "16.4.6",
         "react": "19.3.0",
         "react-dom": "19.3.0",
+        "server-only": "^0.0.1",
+        "superjson": "^2.2.7",
         "zod": "^4.6.7"
     },
     "devDependencies": {
