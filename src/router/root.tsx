@@ -1,10 +1,12 @@
 "use client";
 
 import { UserButton } from "@clerk/nextjs";
-import { Button, Drawer, Header, useOverlayState } from "@heroui/react";
+import { Button, Chip, Drawer, Header, useOverlayState } from "@heroui/react";
 import { cn, linkVariants } from "@heroui/styles";
+import { useQuery } from "@tanstack/react-query";
 import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
-import { Gift, History, House, ListTodo, Menu } from "lucide-react";
+import { Coins, Gift, History, House, ListTodo, Menu } from "lucide-react";
+import { useTRPC } from "../trpc/client";
 
 const linkStyles = linkVariants();
 
@@ -44,6 +46,41 @@ function SidebarAccount() {
     );
 }
 
+function PointsBadge() {
+    const trpc = useTRPC();
+    const identity = useQuery(
+        trpc.tasks.me.queryOptions(undefined, { trpc: { ssr: false } }),
+    );
+    const balances = useQuery({
+        ...trpc.ledger.balances.queryOptions(undefined, {
+            trpc: { ssr: false },
+        }),
+        enabled: identity.data?.role === "child",
+    });
+
+    if (identity.data?.role !== "child") return null;
+
+    const userId = identity.data.userId;
+    const balance =
+        balances.data?.find((member) => member.memberUserId === userId)
+            ?.balance ?? 0;
+
+    return (
+        <Chip
+            aria-label={`${balance} points`}
+            className="shrink-0"
+            color="accent"
+            size="sm"
+            variant="soft"
+        >
+            <span className="flex items-center gap-1">
+                <Coins aria-hidden="true" className="size-3.5" />
+                {balance} pts
+            </span>
+        </Chip>
+    );
+}
+
 function AppLayout() {
     const drawer = useOverlayState();
 
@@ -66,6 +103,9 @@ function AppLayout() {
                     <span className="text-foreground truncate text-base font-semibold">
                         Household Credit
                     </span>
+                </div>
+                <div className="ml-auto flex items-center gap-3">
+                    <PointsBadge />
                 </div>
             </Header>
 
