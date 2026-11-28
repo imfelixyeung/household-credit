@@ -4,6 +4,13 @@ import { Button } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { Alert } from "../../components/ui/alert";
+import { ConfirmDialog } from "../../components/ui/confirm-dialog";
+import {
+    EmptyStateCard,
+    PageLoading,
+    StateError,
+} from "../../components/ui/states";
 import type {
     MemberDto,
     OccurrenceDto,
@@ -313,13 +320,18 @@ function TaskDetailPage() {
     };
 
     if (detail.isLoading || identity.isLoading) {
-        return <p className="text-muted text-sm">Loading task…</p>;
+        return <PageLoading />;
     }
     if (detail.error || identity.error) {
+        const error = detail.error ?? identity.error;
         return (
-            <p className="text-danger-700 text-sm">
-                {errorMessage(detail.error ?? identity.error)}
-            </p>
+            <StateError
+                message={errorMessage(error)}
+                onRetry={() => {
+                    void detail.refetch();
+                    void identity.refetch();
+                }}
+            />
         );
     }
     if (!detail.data) return null;
@@ -354,9 +366,19 @@ function TaskDetailPage() {
             </header>
 
             {actionError && (
-                <p className="bg-danger-50 text-danger-700 mb-4 rounded-xl px-4 py-3 text-sm">
-                    {errorMessage(actionError)}
-                </p>
+                <div className="mb-4">
+                    <Alert status="danger">
+                        <Alert.Indicator />
+                        <Alert.Content>
+                            <Alert.Title>
+                                That action could not be completed
+                            </Alert.Title>
+                            <Alert.Description>
+                                {errorMessage(actionError)}
+                            </Alert.Description>
+                        </Alert.Content>
+                    </Alert>
+                </div>
             )}
 
             <dl className="border-border bg-surface mb-6 grid gap-4 rounded-2xl border p-5 text-sm sm:grid-cols-2">
@@ -478,12 +500,14 @@ function TaskDetailPage() {
                     Task history
                 </h2>
                 {occurrences.length === 0 ? (
-                    <div className="border-border bg-surface rounded-2xl border border-dashed p-8 text-center">
-                        <p className="text-muted text-sm">
-                            No occurrences yet. Create one or assign a child to
-                            get started.
-                        </p>
-                    </div>
+                    <EmptyStateCard
+                        description={
+                            isParent
+                                ? "Create an occurrence or assign a child to get started."
+                                : "You do not have any assigned occurrences for this task yet."
+                        }
+                        title="No occurrences yet"
+                    />
                 ) : (
                     <ul className="space-y-3">
                         {occurrences.map((occurrence) => (
@@ -606,25 +630,34 @@ function OccurrenceCard({
                 )}
                 {isParent &&
                     ["REJECTED", "CANCELLED"].includes(occurrence.status) && (
-                        <Button
-                            onPress={onReopen}
-                            size="sm"
-                            variant="secondary"
-                        >
-                            Reopen
-                        </Button>
+                        <ConfirmDialog
+                            confirmLabel="Reopen occurrence"
+                            description="This makes the occurrence available to the child again."
+                            onConfirm={onReopen}
+                            status="accent"
+                            title="Reopen this occurrence?"
+                            trigger={
+                                <Button size="sm" variant="secondary">
+                                    Reopen
+                                </Button>
+                            }
+                        />
                     )}
                 {isParent &&
                     ["OPEN", "PENDING_APPROVAL"].includes(
                         occurrence.status,
                     ) && (
-                        <Button
-                            onPress={() => onCancel()}
-                            size="sm"
-                            variant="ghost"
-                        >
-                            Cancel occurrence
-                        </Button>
+                        <ConfirmDialog
+                            confirmLabel="Cancel occurrence"
+                            description="The child will no longer be able to complete this occurrence."
+                            onConfirm={() => onCancel()}
+                            title="Cancel this occurrence?"
+                            trigger={
+                                <Button size="sm" variant="ghost">
+                                    Cancel occurrence
+                                </Button>
+                            }
+                        />
                     )}
             </div>
 
@@ -641,20 +674,29 @@ function OccurrenceCard({
                             value={reviewReason}
                         />
                     </label>
-                    <Button
-                        onPress={() => onReview("APPROVE", reviewReason)}
-                        size="sm"
-                        variant="primary"
-                    >
-                        Approve
-                    </Button>
-                    <Button
-                        onPress={() => onReview("REJECT", reviewReason)}
-                        size="sm"
-                        variant="danger"
-                    >
-                        Reject
-                    </Button>
+                    <ConfirmDialog
+                        confirmLabel="Approve completion"
+                        description="Approving marks the task complete and awards its points to the child."
+                        onConfirm={() => onReview("APPROVE", reviewReason)}
+                        status="success"
+                        title="Approve this completion?"
+                        trigger={
+                            <Button size="sm" variant="primary">
+                                Approve
+                            </Button>
+                        }
+                    />
+                    <ConfirmDialog
+                        confirmLabel="Reject completion"
+                        description="Rejecting sends the task back to the child without awarding points."
+                        onConfirm={() => onReview("REJECT", reviewReason)}
+                        title="Reject this completion?"
+                        trigger={
+                            <Button size="sm" variant="danger">
+                                Reject
+                            </Button>
+                        }
+                    />
                 </div>
             )}
         </li>

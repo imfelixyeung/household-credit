@@ -4,6 +4,12 @@ import { Button } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { Alert } from "../../components/ui/alert";
+import {
+    EmptyStateCard,
+    PageLoading,
+    StateError,
+} from "../../components/ui/states";
 import { useTRPC } from "../../trpc/client";
 import { rootRoute } from "../root";
 
@@ -111,9 +117,17 @@ function TasksPage() {
             </header>
 
             {actionError && (
-                <p className="bg-danger-50 text-danger-700 mb-4 rounded-xl px-4 py-3 text-sm">
-                    {errorMessage(actionError)}
-                </p>
+                <div className="mb-4">
+                    <Alert status="danger">
+                        <Alert.Indicator />
+                        <Alert.Content>
+                            <Alert.Title>Task could not be created</Alert.Title>
+                            <Alert.Description>
+                                {errorMessage(actionError)}
+                            </Alert.Description>
+                        </Alert.Content>
+                    </Alert>
+                </div>
             )}
 
             {isParent && showForm && (
@@ -323,22 +337,26 @@ function TasksPage() {
             )}
 
             {identity.isLoading || tasks.isLoading ? (
-                <p className="text-muted text-sm">Loading tasks…</p>
+                <PageLoading />
             ) : identity.error || tasks.error ? (
-                <p className="text-danger-700 text-sm">
-                    {errorMessage(identity.error ?? tasks.error)}
-                </p>
+                <StateError
+                    message={errorMessage(identity.error ?? tasks.error)}
+                    onRetry={() => {
+                        void identity.refetch();
+                        void tasks.refetch();
+                    }}
+                />
             ) : tasks.data?.length === 0 ? (
-                <div className="border-border bg-surface rounded-2xl border border-dashed p-10 text-center">
-                    <p className="text-foreground font-medium">No tasks yet</p>
-                    <p className="text-muted mt-1 text-sm">
-                        {isParent
+                <EmptyStateCard
+                    description={
+                        isParent
                             ? "Create the first chore for your household."
-                            : "Ask a parent to assign a task to you."}
-                    </p>
-                </div>
+                            : "Ask a parent to assign a task to you."
+                    }
+                    title="No tasks yet"
+                />
             ) : (
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {tasks.data?.map((task) => (
                         <Link
                             className={cardClass}

@@ -4,6 +4,13 @@ import { Button } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { Alert } from "../../components/ui/alert";
+import { ConfirmDialog } from "../../components/ui/confirm-dialog";
+import {
+    EmptyStateCard,
+    PageLoading,
+    StateError,
+} from "../../components/ui/states";
 import type { RedemptionStatus } from "../../db/schema";
 import type { RedemptionDto } from "../../server/services/rewards";
 import { useTRPC } from "../../trpc/client";
@@ -129,17 +136,34 @@ function RedemptionsPage() {
                 </div>
             </header>
 
-            {error && (
-                <p className="bg-danger-50 text-danger-700 mb-4 rounded-xl px-4 py-3 text-sm">
-                    {errorMessage(error)}
-                </p>
-            )}
+            {error && !redemptions.data ? (
+                <div className="mb-4">
+                    <StateError
+                        message={errorMessage(error)}
+                        onRetry={() => void redemptions.refetch()}
+                    />
+                </div>
+            ) : error ? (
+                <div className="mb-4">
+                    <Alert status="danger">
+                        <Alert.Indicator />
+                        <Alert.Content>
+                            <Alert.Title>
+                                Unable to refresh requests
+                            </Alert.Title>
+                            <Alert.Description>
+                                {errorMessage(error)}
+                            </Alert.Description>
+                        </Alert.Content>
+                    </Alert>
+                </div>
+            ) : null}
 
             <section className="border-border bg-surface overflow-hidden rounded-2xl border">
-                {redemptions.isPending ? (
-                    <p className="text-muted px-5 py-8 text-sm">
-                        Loading requests…
-                    </p>
+                {identity.isPending || redemptions.isPending ? (
+                    <div className="p-5">
+                        <PageLoading />
+                    </div>
                 ) : redemptions.data && redemptions.data.length > 0 ? (
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm">
@@ -231,11 +255,13 @@ function RedemptionsPage() {
                                                             ""
                                                         }
                                                     />
-                                                    <Button
+                                                    <ConfirmDialog
+                                                        confirmLabel="Approve request"
+                                                        description={`Approving will deduct ${item.pointCostSnapshot} points from ${item.memberName}. This cannot be undone automatically.`}
                                                         isDisabled={
                                                             review.isPending
                                                         }
-                                                        onPress={() =>
+                                                        onConfirm={() =>
                                                             review.mutate({
                                                                 decision:
                                                                     "APPROVE",
@@ -246,15 +272,27 @@ function RedemptionsPage() {
                                                                 ],
                                                             })
                                                         }
-                                                        variant="primary"
-                                                    >
-                                                        Approve
-                                                    </Button>
-                                                    <Button
+                                                        status="success"
+                                                        title="Approve this reward?"
+                                                        trigger={
+                                                            <Button
+                                                                isDisabled={
+                                                                    review.isPending
+                                                                }
+                                                                size="sm"
+                                                                variant="primary"
+                                                            >
+                                                                Approve
+                                                            </Button>
+                                                        }
+                                                    />
+                                                    <ConfirmDialog
+                                                        confirmLabel="Reject request"
+                                                        description="The child will see the request as rejected and no points will be deducted."
                                                         isDisabled={
                                                             review.isPending
                                                         }
-                                                        onPress={() =>
+                                                        onConfirm={() =>
                                                             review.mutate({
                                                                 decision:
                                                                     "REJECT",
@@ -265,26 +303,47 @@ function RedemptionsPage() {
                                                                 ],
                                                             })
                                                         }
-                                                        variant="ghost"
-                                                    >
-                                                        Reject
-                                                    </Button>
+                                                        title="Reject this reward?"
+                                                        trigger={
+                                                            <Button
+                                                                isDisabled={
+                                                                    review.isPending
+                                                                }
+                                                                size="sm"
+                                                                variant="ghost"
+                                                            >
+                                                                Reject
+                                                            </Button>
+                                                        }
+                                                    />
                                                 </div>
                                             ) : item.status === "APPROVED" ? (
-                                                <Button
+                                                <ConfirmDialog
+                                                    confirmLabel="Mark fulfilled"
+                                                    description="Confirm that the reward has been given. Points were already deducted at approval."
                                                     isDisabled={
                                                         fulfil.isPending
                                                     }
-                                                    onPress={() =>
+                                                    onConfirm={() =>
                                                         fulfil.mutate({
                                                             redemptionId:
                                                                 item.id,
                                                         })
                                                     }
-                                                    variant="primary"
-                                                >
-                                                    Mark fulfilled
-                                                </Button>
+                                                    status="accent"
+                                                    title="Mark this reward fulfilled?"
+                                                    trigger={
+                                                        <Button
+                                                            isDisabled={
+                                                                fulfil.isPending
+                                                            }
+                                                            size="sm"
+                                                            variant="primary"
+                                                        >
+                                                            Mark fulfilled
+                                                        </Button>
+                                                    }
+                                                />
                                             ) : (
                                                 <span className="text-muted text-xs">
                                                     {formatDate(
@@ -300,9 +359,24 @@ function RedemptionsPage() {
                         </table>
                     </div>
                 ) : (
-                    <p className="text-muted px-5 py-8 text-sm">
-                        No redemption requests yet.
-                    </p>
+                    <div className="p-5">
+                        <EmptyStateCard
+                            action={
+                                isParent
+                                    ? undefined
+                                    : {
+                                          label: "Browse rewards",
+                                          to: "/rewards",
+                                      }
+                            }
+                            description={
+                                isParent
+                                    ? "Reward requests from your household will appear here."
+                                    : "Request a reward from the catalogue to see it here."
+                            }
+                            title="No redemption requests"
+                        />
+                    </div>
                 )}
             </section>
         </div>

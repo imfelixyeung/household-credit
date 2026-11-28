@@ -4,6 +4,13 @@ import { Button } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { Alert } from "../../components/ui/alert";
+import { ConfirmDialog } from "../../components/ui/confirm-dialog";
+import {
+    EmptyStateCard,
+    PageLoading,
+    StateError,
+} from "../../components/ui/states";
 import type {
     LedgerHistoryEntry,
     MemberBalanceDto,
@@ -169,6 +176,9 @@ function HistoryPage() {
     const trpc = useTRPC();
     const queryClient = useQueryClient();
     const [selectedChildId, setSelectedChildId] = useState("");
+    const [reversalReasons, setReversalReasons] = useState<
+        Record<string, string>
+    >({});
 
     const identity = useQuery(
         trpc.tasks.me.queryOptions(undefined, { trpc: { ssr: false } }),
@@ -196,7 +206,12 @@ function HistoryPage() {
     const invalidateLedger = () =>
         queryClient.invalidateQueries({ queryKey: trpc.ledger.pathKey() });
 
-    const error = history.error || balances.error || identity.error;
+    const reverse = useMutation(
+        trpc.ledger.reverse.mutationOptions({ onSuccess: invalidateLedger }),
+    );
+
+    const error =
+        history.error || balances.error || identity.error || reverse.error;
 
     return (
         <div className="mx-auto w-full max-w-5xl">
@@ -210,11 +225,28 @@ function HistoryPage() {
                 </p>
             </header>
 
-            {error && (
-                <p className="bg-danger-50 text-danger-700 mb-4 rounded-xl px-4 py-3 text-sm">
-                    {errorMessage(error)}
-                </p>
-            )}
+            {error && !history.data ? (
+                <div className="mb-4">
+                    <StateError
+                        message={errorMessage(error)}
+                        onRetry={() => void history.refetch()}
+                    />
+                </div>
+            ) : error ? (
+                <div className="mb-4">
+                    <Alert status="danger">
+                        <Alert.Indicator />
+                        <Alert.Content>
+                            <Alert.Title>
+                                Unable to refresh the ledger
+                            </Alert.Title>
+                            <Alert.Description>
+                                {errorMessage(error)}
+                            </Alert.Description>
+                        </Alert.Content>
+                    </Alert>
+                </div>
+            ) : null}
 
             {isParent && balances.data && balances.data.length > 0 && (
                 <label className="mb-6 block max-w-sm">
@@ -239,7 +271,11 @@ function HistoryPage() {
             )}
 
             {balances.isPending ? (
-                <p className="text-muted text-sm">Loading balances…</p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="border-border bg-surface h-28 animate-pulse rounded-2xl border" />
+                    <div className="border-border bg-surface h-28 animate-pulse rounded-2xl border" />
+                    <div className="border-border bg-surface hidden h-28 animate-pulse rounded-2xl border lg:block" />
+                </div>
             ) : balances.data && balances.data.length > 0 ? (
                 <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {balances.data.map((balance) => (
@@ -272,12 +308,12 @@ function HistoryPage() {
                     </h2>
                 </div>
                 {history.isPending ? (
-                    <p className="text-muted px-5 py-8 text-sm">
-                        Loading ledger…
-                    </p>
+                    <div className="p-5">
+                        <PageLoading />
+                    </div>
                 ) : history.data && history.data.length > 0 ? (
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
+                        <table className="w-full min-w-[640px] text-left text-sm">
                             <thead className="border-border border-b">
                                 <tr className="text-muted text-xs tracking-wider uppercase">
                                     <th className="px-5 py-3 font-medium">
@@ -295,6 +331,11 @@ function HistoryPage() {
                                     <th className="px-5 py-3 text-right font-medium">
                                         Balance
                                     </th>
+                                    {isParent && (
+                                        <th className="px-5 py-3 text-right font-medium">
+                                            Actions
+                                        </th>
+                                    )}
                                 </tr>
                             </thead>
                             <tbody>
@@ -328,15 +369,81 @@ function HistoryPage() {
                                         <td className="text-foreground px-5 py-3 text-right font-medium">
                                             {entry.balanceAfter}
                                         </td>
+                                        {isParent && (
+                                            <td className="px-5 py-3 text-right">
+                                                {entry.type === "REVERSAL" ? (
+                                                    <span className="text-muted text-xs">
+                                                        Corrected
+                                                    </span>
+                                                ) : (
+                                                    <ConfirmDialog
+                                                        confirmLabel="Post reversal"
+                                                        description="This appends a compensating entry. The original entry is never changed."
+                                                        isDisabled={
+                                                            !reversalReasons[
+                                                                entry.id
+                                                            ]?.trim() ||
+                                                            reverse.isPending
+                                                        }
+                                                        onConfirm={() =>
+                                                            reverse.mutate({
+                                                                reason:
+                                                                    reversalReasons[
+                                                                        entry.id
+                                                                    ] ?? "",
+                                                                transactionId:
+                                                                    entry.id,
+                                                            })
+                                                        }
+                                                        title="Reverse this entry?"
+                                                        trigger={
+                                                            <Button
+                                                                size="sm"
+                                                                variant="ghost"
+                                                            >
+                                                                Reverse
+                                                            </Button>
+                                                        }
+                                                    >
+                                                        <input
+                                                            aria-label="Reason for reversal"
+                                                            className={`${fieldClass} mt-3`}
+                                                            onChange={(event) =>
+                                                                setReversalReasons(
+                                                                    (
+                                                                        current,
+                                                                    ) => ({
+                                                                        ...current,
+                                                                        [entry.id]:
+                                                                            event
+                                                                                .target
+                                                                                .value,
+                                                                    }),
+                                                                )
+                                                            }
+                                                            placeholder="Reason for reversal"
+                                                            value={
+                                                                reversalReasons[
+                                                                    entry.id
+                                                                ] ?? ""
+                                                            }
+                                                        />
+                                                    </ConfirmDialog>
+                                                )}
+                                            </td>
+                                        )}
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
                     </div>
                 ) : (
-                    <p className="text-muted px-5 py-8 text-sm">
-                        No ledger entries yet.
-                    </p>
+                    <div className="p-5">
+                        <EmptyStateCard
+                            description="Completed tasks, adjustments, and redemptions will appear here."
+                            title="No ledger entries yet"
+                        />
+                    </div>
                 )}
             </section>
         </div>

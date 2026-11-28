@@ -4,6 +4,12 @@ import { Button } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { Alert } from "../../components/ui/alert";
+import {
+    EmptyStateCard,
+    PageLoading,
+    StateError,
+} from "../../components/ui/states";
 import type { RedemptionDto, RewardDto } from "../../server/services/rewards";
 import { useTRPC } from "../../trpc/client";
 import { rootRoute } from "../root";
@@ -278,11 +284,26 @@ function RewardsPage() {
                 </div>
             </header>
 
-            {error && (
-                <p className="bg-danger-50 text-danger-700 mb-4 rounded-xl px-4 py-3 text-sm">
-                    {errorMessage(error)}
-                </p>
-            )}
+            {error && !rewards.data ? (
+                <div className="mb-4">
+                    <StateError
+                        message={errorMessage(error)}
+                        onRetry={() => void rewards.refetch()}
+                    />
+                </div>
+            ) : error ? (
+                <div className="mb-4">
+                    <Alert status="danger">
+                        <Alert.Indicator />
+                        <Alert.Content>
+                            <Alert.Title>Unable to refresh rewards</Alert.Title>
+                            <Alert.Description>
+                                {errorMessage(error)}
+                            </Alert.Description>
+                        </Alert.Content>
+                    </Alert>
+                </div>
+            ) : null}
 
             {isParent && showCreate && (
                 <div className="mb-6">
@@ -295,10 +316,10 @@ function RewardsPage() {
                 </div>
             )}
 
-            {rewards.isPending ? (
-                <p className="text-muted text-sm">Loading rewards…</p>
+            {identity.isPending || rewards.isPending ? (
+                <PageLoading />
             ) : rewards.data && rewards.data.length > 0 ? (
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {rewards.data.map((reward) => (
                         <article
                             key={reward.id}
@@ -379,12 +400,14 @@ function RewardsPage() {
                     ))}
                 </div>
             ) : (
-                <p className="text-muted bg-surface border-border rounded-2xl border px-4 py-8 text-sm">
-                    No rewards yet.{" "}
-                    {isParent
-                        ? "Create one to get started."
-                        : "Ask a parent to add one."}
-                </p>
+                <EmptyStateCard
+                    description={
+                        isParent
+                            ? "Create the first reward for your household."
+                            : "Ask a parent to add a reward to the catalogue."
+                    }
+                    title="No rewards yet"
+                />
             )}
         </div>
     );
