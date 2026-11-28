@@ -4,18 +4,25 @@
     "private": true,
     "scripts": {
         "dev": "next dev",
+        "prebuild": "bun run db:migrate",
         "build": "next build",
         "start": "next start",
-        "lint": "eslint",
         "ci:eslint": "eslint",
         "ci:ts-check": "bun check",
         "ci:biome": "biome check",
-        "ci": "bun run --sequential 'ci:*'"
+        "ci": "bun run --sequential 'ci:*'",
+        "db:generate": "dotenv drizzle-kit generate",
+        "db:migrate": "dotenv drizzle-kit migrate"
     },
     "dependencies": {
+        "@libsql/client": "^0.18.0",
+        "@t3-oss/env-nextjs": "^0.13.11",
+        "dotenv-cli": "^11.1.0",
+        "drizzle-orm": "^1.0.0-rc.6",
         "next": "16.4.6",
         "react": "19.3.0",
-        "react-dom": "19.3.0"
+        "react-dom": "19.3.0",
+        "zod": "^4.6.7"
     },
     "devDependencies": {
         "@biomejs/biome": "2.6.9",
@@ -23,9 +30,11 @@
         "@types/node": "^20",
         "@types/react": "^19",
         "@types/react-dom": "^19",
+        "drizzle-kit": "^1.0.0-rc.6",
         "eslint": "^9",
         "eslint-config-next": "16.4.6",
         "tailwindcss": "4.3.3",
+        "tsx": "^4.23.15",
         "typescript": "^5"
     },
     "packageManager": "bun@1.4.5",
