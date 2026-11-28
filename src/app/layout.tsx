@@ -33,6 +33,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
                 fontMono.variable,
                 `h-full antialiased`,
             )}
+            suppressHydrationWarning
         >
             <body className="flex min-h-full flex-col">
                 <ClerkProvider>
