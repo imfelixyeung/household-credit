@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
+import { cn } from "@heroui/styles";
 import { RouterProvider } from "../router";
 import Providers from "./providers";
 
@@ -26,7 +27,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     return (
         <html
             lang="en"
-            className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+            className={cn(
+                geistSans.variable,
+                geistMono.variable,
+                `h-full antialiased`,
+            )}
         >
             <body className="flex min-h-full flex-col">
                 <ClerkProvider>
