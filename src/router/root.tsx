@@ -4,11 +4,14 @@ import { UserButton } from "@clerk/nextjs";
 import { Button, Drawer, Header, useOverlayState } from "@heroui/react";
 import { cn, linkVariants } from "@heroui/styles";
 import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
-import { House, Menu } from "lucide-react";
+import { House, ListTodo, Menu } from "lucide-react";
 
 const linkStyles = linkVariants();
 
-const navigation = [{ label: "Dashboard", to: "/" }] as const;
+const navigation = [
+    { label: "Dashboard", to: "/", icon: House },
+    { label: "Tasks", to: "/tasks", icon: ListTodo },
+] as const;
 
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {
     return (
@@ -18,11 +21,12 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
                     key={item.to}
                     className={cn(
                         linkStyles.base(),
-                        `hover:bg-default [&.active]:bg-default [&.active]:text-foreground flex items-center rounded-xl px-3 py-2.5 text-sm font-medium no-underline [&.active]:font-semibold`,
+                        `hover:bg-default [&.active]:bg-default [&.active]:text-foreground flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium no-underline [&.active]:font-semibold`,
                     )}
                     onClick={onNavigate}
                     to={item.to}
                 >
+                    <item.icon aria-hidden="true" className="size-4" />
                     {item.label}
                 </Link>
             ))}

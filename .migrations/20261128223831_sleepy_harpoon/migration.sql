@@ -1,0 +1,2 @@
+ALTER TABLE `tasks` ADD `due_at` integer;--> statement-breakpoint
+CREATE UNIQUE INDEX `task_occurrences_one_open_per_member_uq` ON `task_occurrences` (`org_id`,`task_id`,`assigned_member_user_id`) WHERE "task_occurrences"."status" = 'OPEN';

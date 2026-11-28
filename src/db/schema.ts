@@ -103,6 +103,11 @@ export const tasks = sqliteTable(
         taskType: text("task_type").$type<TaskType>().notNull(),
         recurrenceType: text("recurrence_type").$type<RecurrenceType>(),
         recurrenceConfig: text("recurrence_config"),
+        /**
+         * For one-off tasks this is the due date. For recurring tasks it is the
+         * next due date template used when occurrences are generated manually.
+         */
+        dueAt: integer("due_at", { mode: "timestamp_ms" }),
         approvalRequired: integer("approval_required", { mode: "boolean" })
             .notNull()
             .default(true),
@@ -191,6 +196,11 @@ export const taskOccurrences = sqliteTable(
             table.taskId,
             table.dueAt,
         ),
+        // Phase 1 policy: at most one OPEN occurrence per task and member.
+        // Completing/cancelling it frees the member to receive the next one.
+        uniqueIndex("task_occurrences_one_open_per_member_uq")
+            .on(table.orgId, table.taskId, table.assignedMemberUserId)
+            .where(sql`${table.status} = 'OPEN'`),
     ],
 );
 

@@ -1,14 +1,17 @@
 import { auth } from "@clerk/nextjs/server";
 import { initTRPC, TRPCError } from "@trpc/server";
 import SuperJSON from "superjson";
+import { type AppRole, resolveAppRole } from "../server/services/authorisation";
 
 /**
- * This context creator accepts `headers` so it can be reused in both
- * the RSC server caller (where you pass `next/headers`) and the
- * API route handler (where you pass the request headers).
+ * Clerk resolves the active session and organisation from the request, so the
+ * same context can be used by the RSC caller and the tRPC route handler.
  */
 export const createTRPCContext = async () => {
-    return { auth: await auth() };
+    const authObject = await auth();
+    const role = resolveAppRole(authObject.orgRole);
+
+    return { auth: authObject, role };
 };
 
 // Avoid exporting the entire t-object
@@ -36,23 +39,52 @@ const isAuthed = t.middleware(({ next, ctx }) => {
 });
 
 const isAuthedOrg = t.middleware(({ next, ctx }) => {
-    const { auth } = ctx;
-    const { userId, orgId } = auth;
+    const { userId, orgId } = ctx.auth;
     if (!userId || !orgId) {
-        throw new TRPCError({ code: "UNAUTHORIZED" });
+        throw new TRPCError({
+            code: "UNAUTHORIZED",
+            message: "Select a household organisation first.",
+        });
     }
+    if (!ctx.role) {
+        throw new TRPCError({
+            code: "FORBIDDEN",
+            message:
+                "Your organisation role is not mapped to a household role. Supported roles are parent and child.",
+        });
+    }
+
     return next({
         ctx: {
-            auth: { ...auth, userId, orgId },
+            auth: ctx.auth,
+            household: {
+                userId,
+                orgId,
+                role: ctx.role,
+            } satisfies {
+                userId: string;
+                orgId: string;
+                role: AppRole;
+            },
         },
     });
 });
 
-const isOrgAdmin = t.middleware(({ next, ctx }) => {
-    if (!ctx.auth.has({ role: "org:admin" })) {
+const isParent = t.middleware(({ next, ctx }) => {
+    if (ctx.role !== "parent") {
         throw new TRPCError({
             code: "FORBIDDEN",
-            message: "Only admins can modify inventory data.",
+            message: "Only a household parent can perform this action.",
+        });
+    }
+    return next();
+});
+
+const isChild = t.middleware(({ next, ctx }) => {
+    if (ctx.role !== "child") {
+        throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Only a household child can perform this action.",
         });
     }
     return next();
@@ -64,4 +96,7 @@ export const createCallerFactory = t.createCallerFactory;
 export const baseProcedure = t.procedure;
 export const protectedProcedure = t.procedure.use(isAuthed);
 export const protectedOrgProcedure = t.procedure.use(isAuthedOrg);
-export const adminProcedure = protectedOrgProcedure.use(isOrgAdmin);
+export const parentProcedure = protectedOrgProcedure.use(isParent);
+export const childProcedure = protectedOrgProcedure.use(isChild);
+/** @deprecated Use `parentProcedure` for household administration. */
+export const adminProcedure = parentProcedure;

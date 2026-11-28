@@ -6,8 +6,14 @@ import {
 } from "@tanstack/react-router";
 import { rootRoute } from "./root";
 import { dashboardRoute } from "./routes/dashboard";
+import { taskRoute } from "./routes/task";
+import { tasksRoute } from "./routes/tasks";
 
-const routeTree = rootRoute.addChildren([dashboardRoute]);
+const routeTree = rootRoute.addChildren([
+    dashboardRoute,
+    tasksRoute,
+    taskRoute,
+]);
 
 export const router = createRouter({ routeTree });
 
