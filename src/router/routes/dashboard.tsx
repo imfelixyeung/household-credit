@@ -1,6 +1,6 @@
 "use client";
 
-import { buttonVariants, Card, Chip } from "@heroui/react";
+import { buttonVariants, Card, Chip, Table } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { createRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight, Coins, Gift, ListChecks, Sparkles } from "lucide-react";
@@ -97,39 +97,42 @@ function RecentActivity({ entries }: { entries: LedgerHistoryEntry[] }) {
     }
 
     return (
-        <div className="overflow-x-auto">
-            <table className="w-full min-w-[460px] text-left text-sm">
-                <thead className="text-muted text-xs tracking-wider uppercase">
-                    <tr>
-                        <th className="pb-2 font-medium">Activity</th>
-                        <th className="pb-2 font-medium">Date</th>
-                        <th className="pb-2 text-right font-medium">Points</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {entries.map((entry) => (
-                        <tr className="border-border border-t" key={entry.id}>
-                            <td className="text-foreground max-w-56 truncate py-2 pr-3">
-                                {entry.description}
-                            </td>
-                            <td className="text-muted py-2 pr-3 whitespace-nowrap">
-                                {formatDate(entry.createdAt)}
-                            </td>
-                            <td
-                                className={`py-2 text-right font-semibold whitespace-nowrap ${
-                                    entry.points > 0
-                                        ? "text-success-700"
-                                        : "text-danger-700"
-                                }`}
-                            >
-                                {entry.points > 0 ? "+" : ""}
-                                {entry.points}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+        <Table variant="secondary">
+            <Table.ScrollContainer>
+                <Table.Content
+                    aria-label="Recent points activity"
+                    className="min-w-[460px]"
+                >
+                    <Table.Header className="tracking-wider uppercase">
+                        <Table.Column isRowHeader>Activity</Table.Column>
+                        <Table.Column>Date</Table.Column>
+                        <Table.Column className="text-end">Points</Table.Column>
+                    </Table.Header>
+                    <Table.Body>
+                        {entries.map((entry) => (
+                            <Table.Row id={entry.id} key={entry.id}>
+                                <Table.Cell className="max-w-56 truncate">
+                                    {entry.description}
+                                </Table.Cell>
+                                <Table.Cell className="text-muted whitespace-nowrap">
+                                    {formatDate(entry.createdAt)}
+                                </Table.Cell>
+                                <Table.Cell
+                                    className={`text-end font-semibold whitespace-nowrap ${
+                                        entry.points > 0
+                                            ? "text-success-700"
+                                            : "text-danger-700"
+                                    }`}
+                                >
+                                    {entry.points > 0 ? "+" : ""}
+                                    {entry.points}
+                                </Table.Cell>
+                            </Table.Row>
+                        ))}
+                    </Table.Body>
+                </Table.Content>
+            </Table.ScrollContainer>
+        </Table>
     );
 }
 

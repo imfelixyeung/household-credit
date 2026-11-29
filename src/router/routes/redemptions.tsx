@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@heroui/react";
+import { Button, Table } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -165,199 +165,214 @@ function RedemptionsPage() {
                         <PageLoading />
                     </div>
                 ) : redemptions.data && redemptions.data.length > 0 ? (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                            <thead className="border-border border-b">
-                                <tr className="text-muted text-xs tracking-wider uppercase">
-                                    <th className="px-5 py-3 font-medium">
+                    <Table variant="secondary">
+                        <Table.ScrollContainer>
+                            <Table.Content
+                                aria-label="Redemption requests"
+                                className="min-w-[720px]"
+                            >
+                                <Table.Header className="tracking-wider uppercase">
+                                    <Table.Column isRowHeader>
                                         Requested
-                                    </th>
-                                    <th className="px-5 py-3 font-medium">
-                                        Reward
-                                    </th>
-                                    {isParent && (
-                                        <th className="px-5 py-3 font-medium">
-                                            Member
-                                        </th>
-                                    )}
-                                    <th className="px-5 py-3 font-medium">
-                                        Cost
-                                    </th>
-                                    <th className="px-5 py-3 font-medium">
-                                        Status
-                                    </th>
-                                    <th className="px-5 py-3 font-medium">
-                                        Review
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {redemptions.data.map((item: RedemptionDto) => (
-                                    <tr
-                                        key={item.id}
-                                        className="border-border border-b last:border-b-0"
-                                    >
-                                        <td className="text-muted px-5 py-3 whitespace-nowrap">
-                                            {formatDate(item.requestedAt)}
-                                        </td>
-                                        <td className="text-foreground px-5 py-3">
-                                            <span className="font-medium">
-                                                {item.rewardName}
-                                            </span>
-                                            {item.reviewReason && (
-                                                <span className="text-muted mt-1 block text-xs">
-                                                    {item.reviewReason}
-                                                </span>
-                                            )}
-                                        </td>
-                                        {isParent && (
-                                            <td className="text-foreground px-5 py-3">
-                                                {item.memberName}
-                                            </td>
-                                        )}
-                                        <td className="text-foreground px-5 py-3 font-medium">
-                                            {item.pointCostSnapshot} pts
-                                        </td>
-                                        <td className="px-5 py-3">
-                                            <span
-                                                className={`${statusStyles[item.status]} rounded-full px-2.5 py-1 text-xs font-medium`}
+                                    </Table.Column>
+                                    <Table.Column>Reward</Table.Column>
+                                    {isParent ? (
+                                        <Table.Column>Member</Table.Column>
+                                    ) : null}
+                                    <Table.Column>Cost</Table.Column>
+                                    <Table.Column>Status</Table.Column>
+                                    <Table.Column>Review</Table.Column>
+                                </Table.Header>
+                                <Table.Body>
+                                    {redemptions.data.map(
+                                        (item: RedemptionDto) => (
+                                            <Table.Row
+                                                id={item.id}
+                                                key={item.id}
                                             >
-                                                {statusLabels[item.status]}
-                                            </span>
-                                        </td>
-                                        <td className="px-5 py-3">
-                                            {!isParent ? (
-                                                <span className="text-muted text-xs">
+                                                <Table.Cell className="text-muted whitespace-nowrap">
                                                     {formatDate(
-                                                        item.fulfilledAt ??
-                                                            item.reviewedAt,
+                                                        item.requestedAt,
                                                     )}
-                                                </span>
-                                            ) : item.status === "PENDING" ? (
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <input
-                                                        aria-label={`Review reason for ${item.rewardName}`}
-                                                        className={`${fieldClass} max-w-48`}
-                                                        onChange={(event) =>
-                                                            setReasons(
-                                                                (current) => ({
-                                                                    ...current,
-                                                                    [item.id]:
-                                                                        event
-                                                                            .target
-                                                                            .value,
-                                                                }),
-                                                            )
+                                                </Table.Cell>
+                                                <Table.Cell>
+                                                    <span className="font-medium">
+                                                        {item.rewardName}
+                                                    </span>
+                                                    {item.reviewReason && (
+                                                        <span className="text-muted mt-1 block text-xs">
+                                                            {item.reviewReason}
+                                                        </span>
+                                                    )}
+                                                </Table.Cell>
+                                                {isParent ? (
+                                                    <Table.Cell>
+                                                        {item.memberName}
+                                                    </Table.Cell>
+                                                ) : null}
+                                                <Table.Cell className="font-medium">
+                                                    {item.pointCostSnapshot} pts
+                                                </Table.Cell>
+                                                <Table.Cell>
+                                                    <span
+                                                        className={`${statusStyles[item.status]} rounded-full px-2.5 py-1 text-xs font-medium`}
+                                                    >
+                                                        {
+                                                            statusLabels[
+                                                                item.status
+                                                            ]
                                                         }
-                                                        placeholder="Reason (optional)"
-                                                        value={
-                                                            reasons[item.id] ??
-                                                            ""
-                                                        }
-                                                    />
-                                                    <ConfirmDialog
-                                                        confirmLabel="Approve request"
-                                                        description={`Approving will deduct ${item.pointCostSnapshot} points from ${item.memberName}. This cannot be undone automatically.`}
-                                                        isDisabled={
-                                                            review.isPending
-                                                        }
-                                                        onConfirm={() =>
-                                                            review.mutate({
-                                                                decision:
-                                                                    "APPROVE",
-                                                                redemptionId:
-                                                                    item.id,
-                                                                reason: reasons[
-                                                                    item.id
-                                                                ],
-                                                            })
-                                                        }
-                                                        status="success"
-                                                        title="Approve this reward?"
-                                                        trigger={
-                                                            <Button
+                                                    </span>
+                                                </Table.Cell>
+                                                <Table.Cell>
+                                                    {!isParent ? (
+                                                        <span className="text-muted text-xs">
+                                                            {formatDate(
+                                                                item.fulfilledAt ??
+                                                                    item.reviewedAt,
+                                                            )}
+                                                        </span>
+                                                    ) : item.status ===
+                                                      "PENDING" ? (
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <input
+                                                                aria-label={`Review reason for ${item.rewardName}`}
+                                                                className={`${fieldClass} max-w-48`}
+                                                                onChange={(
+                                                                    event,
+                                                                ) =>
+                                                                    setReasons(
+                                                                        (
+                                                                            current,
+                                                                        ) => ({
+                                                                            ...current,
+                                                                            [item.id]:
+                                                                                event
+                                                                                    .target
+                                                                                    .value,
+                                                                        }),
+                                                                    )
+                                                                }
+                                                                placeholder="Reason (optional)"
+                                                                value={
+                                                                    reasons[
+                                                                        item.id
+                                                                    ] ?? ""
+                                                                }
+                                                            />
+                                                            <ConfirmDialog
+                                                                confirmLabel="Approve request"
+                                                                description={`Approving will deduct ${item.pointCostSnapshot} points from ${item.memberName}. This cannot be undone automatically.`}
                                                                 isDisabled={
                                                                     review.isPending
                                                                 }
-                                                                size="sm"
-                                                                variant="primary"
-                                                            >
-                                                                Approve
-                                                            </Button>
-                                                        }
-                                                    />
-                                                    <ConfirmDialog
-                                                        confirmLabel="Reject request"
-                                                        description="The child will see the request as rejected and no points will be deducted."
-                                                        isDisabled={
-                                                            review.isPending
-                                                        }
-                                                        onConfirm={() =>
-                                                            review.mutate({
-                                                                decision:
-                                                                    "REJECT",
-                                                                redemptionId:
-                                                                    item.id,
-                                                                reason: reasons[
-                                                                    item.id
-                                                                ],
-                                                            })
-                                                        }
-                                                        title="Reject this reward?"
-                                                        trigger={
-                                                            <Button
+                                                                onConfirm={() =>
+                                                                    review.mutate(
+                                                                        {
+                                                                            decision:
+                                                                                "APPROVE",
+                                                                            redemptionId:
+                                                                                item.id,
+                                                                            reason: reasons[
+                                                                                item
+                                                                                    .id
+                                                                            ],
+                                                                        },
+                                                                    )
+                                                                }
+                                                                status="success"
+                                                                title="Approve this reward?"
+                                                                trigger={
+                                                                    <Button
+                                                                        isDisabled={
+                                                                            review.isPending
+                                                                        }
+                                                                        size="sm"
+                                                                        variant="primary"
+                                                                    >
+                                                                        Approve
+                                                                    </Button>
+                                                                }
+                                                            />
+                                                            <ConfirmDialog
+                                                                confirmLabel="Reject request"
+                                                                description="The child will see the request as rejected and no points will be deducted."
                                                                 isDisabled={
                                                                     review.isPending
                                                                 }
-                                                                size="sm"
-                                                                variant="ghost"
-                                                            >
-                                                                Reject
-                                                            </Button>
-                                                        }
-                                                    />
-                                                </div>
-                                            ) : item.status === "APPROVED" ? (
-                                                <ConfirmDialog
-                                                    confirmLabel="Mark fulfilled"
-                                                    description="Confirm that the reward has been given. Points were already deducted at approval."
-                                                    isDisabled={
-                                                        fulfil.isPending
-                                                    }
-                                                    onConfirm={() =>
-                                                        fulfil.mutate({
-                                                            redemptionId:
-                                                                item.id,
-                                                        })
-                                                    }
-                                                    status="accent"
-                                                    title="Mark this reward fulfilled?"
-                                                    trigger={
-                                                        <Button
+                                                                onConfirm={() =>
+                                                                    review.mutate(
+                                                                        {
+                                                                            decision:
+                                                                                "REJECT",
+                                                                            redemptionId:
+                                                                                item.id,
+                                                                            reason: reasons[
+                                                                                item
+                                                                                    .id
+                                                                            ],
+                                                                        },
+                                                                    )
+                                                                }
+                                                                title="Reject this reward?"
+                                                                trigger={
+                                                                    <Button
+                                                                        isDisabled={
+                                                                            review.isPending
+                                                                        }
+                                                                        size="sm"
+                                                                        variant="ghost"
+                                                                    >
+                                                                        Reject
+                                                                    </Button>
+                                                                }
+                                                            />
+                                                        </div>
+                                                    ) : item.status ===
+                                                      "APPROVED" ? (
+                                                        <ConfirmDialog
+                                                            confirmLabel="Mark fulfilled"
+                                                            description="Confirm that the reward has been given. Points were already deducted at approval."
                                                             isDisabled={
                                                                 fulfil.isPending
                                                             }
-                                                            size="sm"
-                                                            variant="primary"
-                                                        >
-                                                            Mark fulfilled
-                                                        </Button>
-                                                    }
-                                                />
-                                            ) : (
-                                                <span className="text-muted text-xs">
-                                                    {formatDate(
-                                                        item.fulfilledAt ??
-                                                            item.reviewedAt,
+                                                            onConfirm={() =>
+                                                                fulfil.mutate({
+                                                                    redemptionId:
+                                                                        item.id,
+                                                                })
+                                                            }
+                                                            status="accent"
+                                                            title="Mark this reward fulfilled?"
+                                                            trigger={
+                                                                <Button
+                                                                    isDisabled={
+                                                                        fulfil.isPending
+                                                                    }
+                                                                    size="sm"
+                                                                    variant="primary"
+                                                                >
+                                                                    Mark
+                                                                    fulfilled
+                                                                </Button>
+                                                            }
+                                                        />
+                                                    ) : (
+                                                        <span className="text-muted text-xs">
+                                                            {formatDate(
+                                                                item.fulfilledAt ??
+                                                                    item.reviewedAt,
+                                                            )}
+                                                        </span>
                                                     )}
-                                                </span>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                                </Table.Cell>
+                                            </Table.Row>
+                                        ),
+                                    )}
+                                </Table.Body>
+                            </Table.Content>
+                        </Table.ScrollContainer>
+                    </Table>
                 ) : (
                     <div className="p-5">
                         <EmptyStateCard

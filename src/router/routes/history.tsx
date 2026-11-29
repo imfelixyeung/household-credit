@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@heroui/react";
+import { Button, Table } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRoute } from "@tanstack/react-router";
 import { useState } from "react";
@@ -312,131 +312,131 @@ function HistoryPage() {
                         <PageLoading />
                     </div>
                 ) : history.data && history.data.length > 0 ? (
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[640px] text-left text-sm">
-                            <thead className="border-border border-b">
-                                <tr className="text-muted text-xs tracking-wider uppercase">
-                                    <th className="px-5 py-3 font-medium">
+                    <Table variant="secondary">
+                        <Table.ScrollContainer>
+                            <Table.Content
+                                aria-label="Points ledger"
+                                className="min-w-[640px]"
+                            >
+                                <Table.Header className="tracking-wider uppercase">
+                                    <Table.Column isRowHeader>
                                         Date
-                                    </th>
-                                    <th className="px-5 py-3 font-medium">
-                                        Description
-                                    </th>
-                                    <th className="px-5 py-3 font-medium">
-                                        Type
-                                    </th>
-                                    <th className="px-5 py-3 text-right font-medium">
+                                    </Table.Column>
+                                    <Table.Column>Description</Table.Column>
+                                    <Table.Column>Type</Table.Column>
+                                    <Table.Column className="text-end">
                                         Change
-                                    </th>
-                                    <th className="px-5 py-3 text-right font-medium">
+                                    </Table.Column>
+                                    <Table.Column className="text-end">
                                         Balance
-                                    </th>
-                                    {isParent && (
-                                        <th className="px-5 py-3 text-right font-medium">
+                                    </Table.Column>
+                                    {isParent ? (
+                                        <Table.Column className="text-end">
                                             Actions
-                                        </th>
-                                    )}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {history.data.map((entry) => (
-                                    <tr
-                                        key={entry.id}
-                                        className="border-border border-b last:border-b-0"
-                                    >
-                                        <td className="text-muted px-5 py-3 whitespace-nowrap">
-                                            {formatDate(entry.createdAt)}
-                                        </td>
-                                        <td className="text-foreground px-5 py-3">
-                                            {entry.description}
-                                        </td>
-                                        <td className="px-5 py-3">
-                                            <span
-                                                className={`${typeStyles[entry.type]} rounded-full px-2.5 py-1 text-xs font-medium`}
+                                        </Table.Column>
+                                    ) : null}
+                                </Table.Header>
+                                <Table.Body>
+                                    {history.data.map((entry) => (
+                                        <Table.Row id={entry.id} key={entry.id}>
+                                            <Table.Cell className="text-muted whitespace-nowrap">
+                                                {formatDate(entry.createdAt)}
+                                            </Table.Cell>
+                                            <Table.Cell>
+                                                {entry.description}
+                                            </Table.Cell>
+                                            <Table.Cell>
+                                                <span
+                                                    className={`${typeStyles[entry.type]} rounded-full px-2.5 py-1 text-xs font-medium`}
+                                                >
+                                                    {typeLabels[entry.type]}
+                                                </span>
+                                            </Table.Cell>
+                                            <Table.Cell
+                                                className={`text-end font-semibold whitespace-nowrap ${
+                                                    entry.points > 0
+                                                        ? "text-success-700"
+                                                        : "text-danger-700"
+                                                }`}
                                             >
-                                                {typeLabels[entry.type]}
-                                            </span>
-                                        </td>
-                                        <td
-                                            className={`px-5 py-3 text-right font-semibold whitespace-nowrap ${
-                                                entry.points > 0
-                                                    ? "text-success-700"
-                                                    : "text-danger-700"
-                                            }`}
-                                        >
-                                            {formatPoints(entry.points)}
-                                        </td>
-                                        <td className="text-foreground px-5 py-3 text-right font-medium">
-                                            {entry.balanceAfter}
-                                        </td>
-                                        {isParent && (
-                                            <td className="px-5 py-3 text-right">
-                                                {entry.type === "REVERSAL" ? (
-                                                    <span className="text-muted text-xs">
-                                                        Corrected
-                                                    </span>
-                                                ) : (
-                                                    <ConfirmDialog
-                                                        confirmLabel="Post reversal"
-                                                        description="This appends a compensating entry. The original entry is never changed."
-                                                        isDisabled={
-                                                            !reversalReasons[
-                                                                entry.id
-                                                            ]?.trim() ||
-                                                            reverse.isPending
-                                                        }
-                                                        onConfirm={() =>
-                                                            reverse.mutate({
-                                                                reason:
+                                                {formatPoints(entry.points)}
+                                            </Table.Cell>
+                                            <Table.Cell className="text-end font-medium">
+                                                {entry.balanceAfter}
+                                            </Table.Cell>
+                                            {isParent ? (
+                                                <Table.Cell className="text-end">
+                                                    {entry.type ===
+                                                    "REVERSAL" ? (
+                                                        <span className="text-muted text-xs">
+                                                            Corrected
+                                                        </span>
+                                                    ) : (
+                                                        <ConfirmDialog
+                                                            confirmLabel="Post reversal"
+                                                            description="This appends a compensating entry. The original entry is never changed."
+                                                            isDisabled={
+                                                                !reversalReasons[
+                                                                    entry.id
+                                                                ]?.trim() ||
+                                                                reverse.isPending
+                                                            }
+                                                            onConfirm={() =>
+                                                                reverse.mutate({
+                                                                    reason:
+                                                                        reversalReasons[
+                                                                            entry
+                                                                                .id
+                                                                        ] ?? "",
+                                                                    transactionId:
+                                                                        entry.id,
+                                                                })
+                                                            }
+                                                            title="Reverse this entry?"
+                                                            trigger={
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="ghost"
+                                                                >
+                                                                    Reverse
+                                                                </Button>
+                                                            }
+                                                        >
+                                                            <input
+                                                                aria-label="Reason for reversal"
+                                                                className={`${fieldClass} mt-3`}
+                                                                onChange={(
+                                                                    event,
+                                                                ) =>
+                                                                    setReversalReasons(
+                                                                        (
+                                                                            current,
+                                                                        ) => ({
+                                                                            ...current,
+                                                                            [entry.id]:
+                                                                                event
+                                                                                    .target
+                                                                                    .value,
+                                                                        }),
+                                                                    )
+                                                                }
+                                                                placeholder="Reason for reversal"
+                                                                value={
                                                                     reversalReasons[
                                                                         entry.id
-                                                                    ] ?? "",
-                                                                transactionId:
-                                                                    entry.id,
-                                                            })
-                                                        }
-                                                        title="Reverse this entry?"
-                                                        trigger={
-                                                            <Button
-                                                                size="sm"
-                                                                variant="ghost"
-                                                            >
-                                                                Reverse
-                                                            </Button>
-                                                        }
-                                                    >
-                                                        <input
-                                                            aria-label="Reason for reversal"
-                                                            className={`${fieldClass} mt-3`}
-                                                            onChange={(event) =>
-                                                                setReversalReasons(
-                                                                    (
-                                                                        current,
-                                                                    ) => ({
-                                                                        ...current,
-                                                                        [entry.id]:
-                                                                            event
-                                                                                .target
-                                                                                .value,
-                                                                    }),
-                                                                )
-                                                            }
-                                                            placeholder="Reason for reversal"
-                                                            value={
-                                                                reversalReasons[
-                                                                    entry.id
-                                                                ] ?? ""
-                                                            }
-                                                        />
-                                                    </ConfirmDialog>
-                                                )}
-                                            </td>
-                                        )}
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                                                    ] ?? ""
+                                                                }
+                                                            />
+                                                        </ConfirmDialog>
+                                                    )}
+                                                </Table.Cell>
+                                            ) : null}
+                                        </Table.Row>
+                                    ))}
+                                </Table.Body>
+                            </Table.Content>
+                        </Table.ScrollContainer>
+                    </Table>
                 ) : (
                     <div className="p-5">
                         <EmptyStateCard
