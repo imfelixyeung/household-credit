@@ -106,6 +106,9 @@ function AppLayout() {
                 </div>
                 <div className="ml-auto flex items-center gap-3">
                     <PointsBadge />
+                    <div className="md:hidden">
+                        <UserButton />
+                    </div>
                 </div>
             </Header>
 
@@ -135,9 +138,6 @@ function AppLayout() {
                             <Drawer.Body className="py-3">
                                 <Navigation onNavigate={drawer.close} />
                             </Drawer.Body>
-                            <Drawer.Footer className="border-border justify-start border-t px-5 py-4">
-                                <SidebarAccount />
-                            </Drawer.Footer>
                         </Drawer.Dialog>
                     </Drawer.Content>
                 </Drawer.Backdrop>
