@@ -5,7 +5,6 @@
     "type": "module",
     "scripts": {
         "dev": "bun --hot src/server/index.ts",
-        "prebuild": "bun run db:migrate",
         "build": "bun build ./src/web/index.html --outdir ./dist --target browser --minify",
         "start": "NODE_ENV=production bun src/server/index.ts",
         "check": "bunx tsc --noEmit",
@@ -14,7 +13,7 @@
         "ci": "bun run --sequential ci:ts-check ci:biome",
         "ci:test": "bun test",
         "db:generate": "dotenv drizzle-kit generate",
-        "db:migrate": "dotenv drizzle-kit migrate"
+        "db:migrate": "bun src/server/migrate.ts"
     },
     "dependencies": {
         "@clerk/backend": "^3.41.0",
