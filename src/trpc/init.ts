@@ -1,31 +1,34 @@
-import { auth } from "@clerk/nextjs/server";
 import { initTRPC, TRPCError } from "@trpc/server";
 import SuperJSON from "superjson";
 import { type AppRole, resolveAppRole } from "../server/services/authorisation";
+import { getAuth } from "../server/auth";
 
 /**
  * Clerk resolves the active session and organisation from the request, so the
- * same context can be used by the RSC caller and the tRPC route handler.
+ * same context can be used by the API server.
  */
-export const createTRPCContext = async () => {
-    const authObject = await auth();
+export const createTRPCContext = async (opts?: { request?: Request }) => {
+    const request = opts?.request;
+    const authObject = request
+        ? await getAuth(request)
+        : { userId: null, orgId: null, orgRole: null };
     const role = resolveAppRole(authObject.orgRole);
 
     return { auth: authObject, role };
 };
 
+export type TRPCContext = Awaited<ReturnType<typeof createTRPCContext>>;
+
 // Avoid exporting the entire t-object
 // since it's not very descriptive.
 // For instance, the use of a t variable
 // is common in i18n libraries.
-const t = initTRPC
-    .context<Awaited<ReturnType<typeof createTRPCContext>>>()
-    .create({
-        /**
-         * @see https://trpc.io/docs/server/data-transformers
-         */
-        transformer: SuperJSON,
-    });
+const t = initTRPC.context<TRPCContext>().create({
+    /**
+     * @see https://trpc.io/docs/server/data-transformers
+     */
+    transformer: SuperJSON,
+});
 
 const isAuthed = t.middleware(({ next, ctx }) => {
     if (!ctx.auth.userId) {

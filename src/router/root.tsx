@@ -1,6 +1,6 @@
 "use client";
 
-import { UserButton } from "@clerk/nextjs";
+import { OrganizationSwitcher, UserButton } from "@clerk/clerk-react";
 import { Button, Chip, Drawer, Header, useOverlayState } from "@heroui/react";
 import { cn, linkVariants } from "@heroui/styles";
 import { useQuery } from "@tanstack/react-query";
@@ -41,7 +41,10 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
 function SidebarAccount() {
     return (
         <div className="border-border border-t p-4">
-            <UserButton />
+            <OrganizationSwitcher hidePersonal />
+            <div className="mt-3">
+                <UserButton />
+            </div>
         </div>
     );
 }
@@ -137,6 +140,9 @@ function AppLayout() {
                             </Drawer.Header>
                             <Drawer.Body className="py-3">
                                 <Navigation onNavigate={drawer.close} />
+                                <div className="border-border mt-4 border-t pt-4">
+                                    <OrganizationSwitcher hidePersonal />
+                                </div>
                             </Drawer.Body>
                         </Drawer.Dialog>
                     </Drawer.Content>

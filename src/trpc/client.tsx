@@ -1,6 +1,6 @@
 "use client";
 
-// ^-- to make sure we can mount the Provider from a server component
+import { useAuth } from "@clerk/clerk-react";
 import type { QueryClient } from "@tanstack/react-query";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -28,11 +28,8 @@ function getQueryClient() {
 }
 
 function getUrl() {
-    const base = (() => {
-        if (typeof window !== "undefined") return "";
-        if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-        return "https://inventory.localhost";
-    })();
+    if (typeof window !== "undefined") return "/api/trpc";
+    const base = process.env.APP_URL ?? "http://localhost:3000";
     return `${base}/api/trpc`;
 }
 
@@ -46,6 +43,7 @@ export function TRPCReactProvider(
     //       suspend because React will throw away the client on the initial
     //       render if it suspends and there is no boundary
     const queryClient = getQueryClient();
+    const { getToken } = useAuth();
 
     const [trpcClient] = useState(() =>
         createTRPCClient<AppRouter>({
@@ -53,6 +51,12 @@ export function TRPCReactProvider(
                 httpBatchLink({
                     transformer: SuperJSON,
                     url: getUrl(),
+                    async headers() {
+                        const token = await getToken();
+                        return token
+                            ? { Authorization: `Bearer ${token}` }
+                            : {};
+                    },
                 }),
             ],
         }),

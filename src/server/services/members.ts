@@ -1,5 +1,5 @@
-import { clerkClient } from "@clerk/nextjs/server";
 import { TRPCError } from "@trpc/server";
+import { clerk } from "../auth";
 import { type AppRole, resolveAppRole } from "./authorisation";
 import type { HouseholdContext } from "./context";
 
@@ -13,7 +13,6 @@ export interface MemberDto {
 export async function getHouseholdMembers(
     ctx: HouseholdContext,
 ): Promise<MemberDto[]> {
-    const client = await clerkClient();
     const members: MemberDto[] = [];
     const limit = 100;
     let offset = 0;
@@ -21,7 +20,7 @@ export async function getHouseholdMembers(
     try {
         while (true) {
             const response =
-                await client.organizations.getOrganizationMembershipList({
+                await clerk.organizations.getOrganizationMembershipList({
                     organizationId: ctx.orgId,
                     limit,
                     offset,
