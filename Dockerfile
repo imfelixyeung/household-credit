@@ -13,7 +13,7 @@ ENV NODE_ENV=production
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN bun build ./src/web/index.html --outdir ./dist --target browser --minify
+RUN bun run build
 
 FROM oven/bun:1.5.0-slim AS runner
 WORKDIR /app

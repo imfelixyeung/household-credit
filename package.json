@@ -5,8 +5,8 @@
     "type": "module",
     "scripts": {
         "dev": "bun --hot src/server/index.ts",
-        "build": "bun build ./src/web/index.html --outdir ./dist --target browser --minify",
-        "start": "NODE_ENV=production bun src/server/index.ts",
+        "build": "bun run build.ts",
+        "start": "cd dist && NODE_ENV=production bun index.js",
         "check": "bunx tsc --noEmit",
         "ci:ts-check": "bun run check",
         "ci:biome": "biome check",

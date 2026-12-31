@@ -1,18 +1,20 @@
 services:
-  app:
-    image: ghcr.io/imfelixyeung/household-credit:latest
-    env_file:
-      - .env
-    environment:
-      NODE_ENV: production
-      PORT: 3000
-    restart: unless-stopped
+    app:
+        image: ghcr.io/imfelixyeung/household-credit:latest
+        env_file:
+            - .env
+        environment:
+            NODE_ENV: production
+            PORT: 3000
+        restart: unless-stopped
+        ports:
+            - 3000:3000
 
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate run
-    environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
-    depends_on:
-      - app
-    restart: unless-stopped
+    cloudflared:
+        image: cloudflare/cloudflared:latest
+        command: tunnel --no-autoupdate run
+        environment:
+            TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+        depends_on:
+            - app
+        restart: unless-stopped
