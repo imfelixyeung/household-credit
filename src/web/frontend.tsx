@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { ClerkProvider, SignedIn, SignedOut, SignIn } from "@clerk/clerk-react";
+import { ClerkProvider, Show, SignIn } from "@clerk/react";
 import { ThemeProvider } from "next-themes";
 import { TRPCReactProvider } from "../trpc/client";
 import { RouterProvider } from "../router";
@@ -27,10 +27,10 @@ function App({ publishableKey }: { publishableKey: string }) {
         <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
             <TRPCReactProvider>
                 <ThemeProvider>
-                    <SignedIn>
+                    <Show when="signed-in">
                         <RouterProvider />
-                    </SignedIn>
-                    <SignedOut>
+                    </Show>
+                    <Show when="signed-out">
                         <div className="bg-background text-foreground flex min-h-screen items-center justify-center p-6">
                             <div className="w-full max-w-md">
                                 <div className="mb-6 text-center">
@@ -44,7 +44,7 @@ function App({ publishableKey }: { publishableKey: string }) {
                                 <SignIn routing="hash" />
                             </div>
                         </div>
-                    </SignedOut>
+                    </Show>
                 </ThemeProvider>
             </TRPCReactProvider>
         </ClerkProvider>

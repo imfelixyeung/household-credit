@@ -1,6 +1,6 @@
 "use client";
 
-import { OrganizationSwitcher, UserButton } from "@clerk/clerk-react";
+import { OrganizationSwitcher, UserButton } from "@clerk/react";
 import { Button, Chip, Drawer, Header, useOverlayState } from "@heroui/react";
 import { cn, linkVariants } from "@heroui/styles";
 import { useQuery } from "@tanstack/react-query";
